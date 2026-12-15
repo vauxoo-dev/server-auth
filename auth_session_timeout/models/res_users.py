@@ -8,7 +8,7 @@ from os.path import getmtime
 from time import time
 
 from odoo import api, http, models
-from odoo.http.session import SessionExpiredException, logout, session_store
+from odoo.http.session import logout, session_store
 
 _logger = logging.getLogger(__name__)
 
@@ -54,7 +54,12 @@ class ResUsers(models.Model):
 
     @api.model
     def _auth_timeout_check(self):
-        """Perform session timeout validation and expire if needed."""
+        """Perform session timeout validation and expire if needed.
+
+        Return:
+            True: session terminated
+            None: session still valid, or no request
+        """
 
         if not http.request:
             return
@@ -84,7 +89,7 @@ class ResUsers(models.Model):
 
         # If session terminated, all done
         if terminated:
-            return SessionExpiredException("Session expired")
+            return True
 
         # Else, conditionally update session modified and access times
         ignored_urls = self._auth_timeout_get_ignored_urls()
