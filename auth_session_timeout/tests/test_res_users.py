@@ -70,11 +70,12 @@ class TestResUsers(TransactionCase):
             get_params = assets["http"].request.env[""].get_session_parameters
             get_params.return_value = -9999, []
             assets["getmtime"].return_value = 0
-            self._auth_timeout_check(assets)
+            self.assertTrue(self._auth_timeout_check(assets))
             assets["logout"].assert_called_once_with(
                 assets["http"].request.session,
                 keep_db=True,
             )
+            assets["utime"].assert_not_called()
 
     def test_session_validity_updates_utime(self):
         """It should update utime of session file if not expired"""
@@ -83,7 +84,7 @@ class TestResUsers(TransactionCase):
             get_params.return_value = 9999, []
             assets["time"].return_value = 100000
             assets["getmtime"].return_value = 100000
-            self._auth_timeout_check(assets)
+            self.assertIsNone(self._auth_timeout_check(assets))
             assets["utime"].assert_called_once_with(self.path, None)
 
     @mute_logger("odoo.addons.auth_session_timeout.models.res_users")
