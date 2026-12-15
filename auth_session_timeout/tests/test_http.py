@@ -1,11 +1,14 @@
 # Copyright 2026 Ecosoft Co., Ltd. (https://ecosoft.co.th)
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl.html).
 
+import json
 import os
 import time
+from datetime import timedelta
 
+from odoo import fields
 from odoo.http.session import session_store
-from odoo.tests import HttpCase, JsonRpcException, tagged
+from odoo.tests import HttpCase, JsonRpcException, new_test_user, tagged
 
 from ..models.ir_config_parameter import DELAY_KEY
 
@@ -82,3 +85,28 @@ class TestSessionTimeoutHttp(HttpCase):
         self.assertEqual(res.status_code, 303)
         self.assertNotIn("/web/login", res.headers["Location"])
         self.assertNotEqual(self._assert_client_session_anonymous(), self.session.sid)
+
+    def test_inactive_session_bearer_request_served(self):
+        api_user = new_test_user(self.env, "auth_session_timeout_api")
+        key = (
+            self.env["res.users.apikeys"]
+            .with_user(api_user)
+            ._generate(
+                "rpc", "test rpc key", fields.Datetime.now() + timedelta(hours=1)
+            )
+        )
+        self._age_session_file(120)
+        res = self.url_open(
+            "/json/2/res.users/read",
+            data=json.dumps({"ids": [api_user.id], "fields": ["login"]}),
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+            },
+            allow_redirects=False,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()[0]["login"], api_user.login)
+        sid = self._assert_client_session_anonymous()
+        self.assertEqual(sid, self.session.sid)
+        self._assert_next_request_redirected_to_login()
